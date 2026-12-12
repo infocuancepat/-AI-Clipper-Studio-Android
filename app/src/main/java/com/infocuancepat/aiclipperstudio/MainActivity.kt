@@ -50,9 +50,9 @@ fun ClipperStudioApp() {
             containerColor = Canvas,
             bottomBar = {
                 NavigationBar(containerColor = Color.White) {
-                    listOf("Beranda", "Story", "Editor", "Akun").forEachIndexed { index, label ->
+                    listOf("Buat Klip", "Panduan", "Info").forEachIndexed { index, label ->
                         NavigationBarItem(selected = selectedTab == index, onClick = { selectedTab = index },
-                            icon = { Text(listOf("✦", "▤", "✂", "◉")[index], fontSize = 18.sp) },
+                            icon = { Text(listOf("✂", "☷", "✦")[index], fontSize = 18.sp) },
                             label = { Text(label, fontSize = 11.sp) })
                     }
                 }
@@ -60,9 +60,8 @@ fun ClipperStudioApp() {
         ) { padding ->
             when (selectedTab) {
                 0 -> HomeScreen(Modifier.padding(padding))
-                1 -> FeatureScreen("Story Recap", "Rangkuman cerita otomatis membutuhkan mesin AI dan belum diaktifkan.", "Belum tersedia pada versi ini", Modifier.padding(padding))
-                2 -> FeatureScreen("Studio Editor", "Versi ini menyediakan pemotongan video lokal. Editor vertikal, teks, dan efek akan menyusul.", "Pemotong video lokal tersedia di Beranda", Modifier.padding(padding))
-                else -> FeatureScreen("Akun Kreator", "Pengaturan AI dan koneksi akun akan ditambahkan setelah layanan backend tersedia.", "Belum ada akun yang terhubung", Modifier.padding(padding))
+                1 -> FeatureScreen("Panduan singkat", "1. Pilih video dari HP. 2. Tentukan durasi 30, 45, 60, atau 90 detik. 3. Atur titik mulai lalu ekspor.", "Video asli tetap utuh. Hasil klip disimpan sebagai file MP4 baru.", Modifier.padding(padding))
+                else -> FeatureScreen("Tentang aplikasi", "AI Clipper Studio dibuat untuk memotong video dengan alur sederhana dan proses lokal yang ringan.", "AI pencari momen, subtitle otomatis, dan impor URL masih dalam pengembangan.", Modifier.padding(padding))
             }
         }
     }
@@ -123,8 +122,7 @@ private fun HomeScreen(modifier: Modifier = Modifier) {
             }
         }
         Column(Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(22.dp)).padding(17.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
-            Text("Buat klip baru", fontSize = 19.sp, fontWeight = FontWeight.Bold)
-            Text("Pilih file video dari galeri atau penyimpanan HP.", color = Muted, fontSize = 12.sp)
+            StepHeading("1", "Pilih video", "Ambil file dari Galeri atau penyimpanan HP.")
             OutlinedButton(onClick = { videoPicker.launch(arrayOf("video/*")) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
                 Text(if (selectedFile == null) "＋  Pilih video dari perangkat" else "✓  Ganti video")
             }
@@ -134,7 +132,8 @@ private fun HomeScreen(modifier: Modifier = Modifier) {
                     Text("Durasi sumber: ${formatTime(duration)}", color = Muted, fontSize = 12.sp)
                 }
             }
-            Text("Durasi klip", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+            Divider(color = Color(0xFFF0EFF5))
+            StepHeading("2", "Atur durasi klip", "Pilih panjang video yang ingin dibuat.")
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(30, 45, 60, 90).forEach { seconds ->
                     val active = selectedDuration == seconds
@@ -144,7 +143,9 @@ private fun HomeScreen(modifier: Modifier = Modifier) {
                 }
             }
             if (sourceDurationSeconds != null) {
-                Text("Titik mulai: ${formatTime(startOffsetSeconds)}", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                Divider(color = Color(0xFFF0EFF5))
+                StepHeading("3", "Pilih titik mulai", "Geser untuk menentukan bagian video.")
+                Text("Mulai dari ${formatTime(startOffsetSeconds)}", color = Purple, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 if (maxStartOffset > 0) {
                     Slider(
                         value = startOffsetSeconds.coerceAtMost(maxStartOffset).toFloat(),
@@ -229,14 +230,11 @@ private fun HomeScreen(modifier: Modifier = Modifier) {
             }
             Text("Catatan: ini pemotong lokal berbasis keyframe, bukan AI highlight detector. Analisis viral, subtitle otomatis, URL YouTube, dan Story Recap AI belum aktif.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
         }
-        Text("Tools kreator", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            ToolCard("✂", "Video Cutter", "Potong file lokal", Modifier.weight(1f))
-            ToolCard("▤", "Story Recap", "Belum tersedia", Modifier.weight(1f))
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            ToolCard("CC", "Subtitle", "Belum tersedia", Modifier.weight(1f))
-            ToolCard("▣", "Thumbnail", "Belum tersedia", Modifier.weight(1f))
+        Surface(color = Color.White, shape = RoundedCornerShape(16.dp)) {
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text("Berikutnya dalam pengembangan", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("AI pencari momen, subtitle otomatis, dan analisis video dari URL. Fitur akan ditampilkan setelah benar-benar siap digunakan.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+            }
         }
         Spacer(Modifier.height(8.dp))
     }
