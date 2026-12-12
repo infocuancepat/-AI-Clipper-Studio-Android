@@ -240,6 +240,18 @@ private fun HomeScreen(modifier: Modifier = Modifier) {
     }
 }
 
+@Composable
+private fun StepHeading(number: String, title: String, subtitle: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+        Box(Modifier.size(27.dp).background(Color(0xFFF0EDFF), RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
+            Text(number, color = Purple, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Text(title, color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text(subtitle, color = Muted, fontSize = 10.sp)
+        }
+    }
+}
 private fun formatTime(seconds: Int): String {
     val safe = seconds.coerceAtLeast(0)
     return "%02d:%02d".format(safe / 60, safe % 60)
