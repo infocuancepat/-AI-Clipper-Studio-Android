@@ -137,3 +137,45 @@ fun trimVideoSegment(
 /** Backward-compatible helper used by the existing instrumentation test. */
 fun trimVideoFromStart(context: Context, source: Uri, durationSeconds: Int): File =
     trimVideoSegment(context, source, startSeconds = 0, durationSeconds = durationSeconds)
+
+
+/**
+ * Publishes a completed MP4 to the public Movies/AIClipperStudio collection.
+ * Returns null on Android versions before scoped storage (API 29); callers can
+ * keep the app-specific file and share it through FileProvider on those devices.
+ */
+fun publishVideoToGallery(context: Context, source: File): Uri? {
+    if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) return null
+
+    val values = android.content.ContentValues().apply {
+        put(android.provider.MediaStore.Video.Media.DISPLAY_NAME, source.name)
+        put(android.provider.MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+        put(
+            android.provider.MediaStore.Video.Media.RELATIVE_PATH,
+            android.os.Environment.DIRECTORY_MOVIES + "/AIClipperStudio"
+        )
+        put(android.provider.MediaStore.Video.Media.IS_PENDING, 1)
+    }
+
+    val resolver = context.contentResolver
+    val collection = android.provider.MediaStore.Video.Media.getContentUri(
+        android.provider.MediaStore.VOLUME_EXTERNAL_PRIMARY
+    )
+    val destination = resolver.insert(collection, values)
+        ?: throw IllegalStateException("Tidak bisa membuat file video di Galeri.")
+
+    try {
+        resolver.openOutputStream(destination, "w")?.use { output ->
+            source.inputStream().use { input -> input.copyTo(output) }
+        } ?: throw IllegalStateException("Tidak bisa menulis hasil video ke Galeri.")
+
+        val ready = android.content.ContentValues().apply {
+            put(android.provider.MediaStore.Video.Media.IS_PENDING, 0)
+        }
+        resolver.update(destination, ready, null, null)
+        return destination
+    } catch (error: Exception) {
+        resolver.delete(destination, null, null)
+        throw error
+    }
+}
