@@ -20,7 +20,8 @@ class ClipperInstrumentedTest {
 
     @Test
     fun homeScreenDisplaysWorkingClipControls() {
-        composeRule.onNodeWithText("Halo, Kreator! 👋").assertIsDisplayed()
+        composeRule.onNodeWithText("AI CLIPPER STUDIO", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("Pilih video", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("Potong & Ekspor Klip", substring = true).assertIsDisplayed()
     }
 
