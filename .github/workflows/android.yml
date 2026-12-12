@@ -12,6 +12,7 @@ jobs:
     env:
       ANDROID_HOME: /usr/local/lib/android/sdk
       ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+      ANDROID_I_WANT_MY_TCG: yes
     steps:
       - uses: actions/checkout@v4
       - name: Set up JDK 17
@@ -41,7 +42,7 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-          ls -l /dev/kvm
+          if [ -e /dev/kvm ]; then ls -l /dev/kvm; else echo "KVM unavailable; using Android emulator TCG software CPU emulation."; fi
       - name: Run UI and video export tests on Android emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -51,7 +52,7 @@ jobs:
           target: google_apis
           emulator-boot-timeout: 600
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
-          disable-linux-hw-accel: false
+          disable-linux-hw-accel: true
           disable-animations: true
           script: |
             adb shell mkdir -p /sdcard/Android/data/com.infocuancepat.aiclipperstudio/files/Movies
