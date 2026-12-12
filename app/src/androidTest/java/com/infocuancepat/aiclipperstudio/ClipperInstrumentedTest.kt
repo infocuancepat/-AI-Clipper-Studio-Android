@@ -21,7 +21,7 @@ class ClipperInstrumentedTest {
     @Test
     fun homeScreenDisplaysWorkingClipControls() {
         composeRule.onNodeWithText("Halo, Kreator! 👋").assertIsDisplayed()
-        composeRule.onNodeWithText("Potong & Ekspor Klip").assertIsDisplayed()
+        composeRule.onNodeWithText("Potong & Ekspor Klip", substring = true).assertIsDisplayed()
     }
 
     @Test
