@@ -75,4 +75,23 @@ class ClipperInstrumentedTest {
             output.delete()
         }
     }
+    @Test
+    fun publishesExportToGalleryOnScopedStorageDevices() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) return
+
+        val input = File(context.getExternalFilesDir("Movies"), "clipper-test.mp4")
+        assertTrue("Test video must be copied to emulator before test", input.exists())
+        val uri = publishVideoToGallery(context, input)
+        assertTrue("Export must be published to the public gallery", uri != null)
+
+        try {
+            context.contentResolver.openFileDescriptor(uri!!, "r").use { descriptor ->
+                assertTrue("Published video must be readable", descriptor != null && descriptor.statSize > 1_000L)
+            }
+        } finally {
+            context.contentResolver.delete(uri!!, null, null)
+        }
+    }
+
 }
