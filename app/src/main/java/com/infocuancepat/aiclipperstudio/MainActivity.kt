@@ -77,6 +77,7 @@ private fun HomeScreen(modifier: Modifier = Modifier) {
     var sourceDurationSeconds by remember { mutableStateOf<Int?>(null) }
     var selectedFile by remember { mutableStateOf<Uri?>(null) }
     var exportedFile by remember { mutableStateOf<File?>(null) }
+    var exportedGalleryUri by remember { mutableStateOf<Uri?>(null) }
     var isProcessing by remember { mutableStateOf(false) }
     var statusMessage by remember { mutableStateOf("Pilih video dari HP untuk mulai memotong.") }
 
@@ -85,6 +86,7 @@ private fun HomeScreen(modifier: Modifier = Modifier) {
     val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         selectedFile = uri
         exportedFile = null
+        exportedGalleryUri = null
         startOffsetSeconds = 0
         val detectedDuration = uri?.let { getVideoDurationSeconds(context, it) }
         sourceDurationSeconds = detectedDuration
@@ -168,15 +170,24 @@ private fun HomeScreen(modifier: Modifier = Modifier) {
                         scope.launch {
                             isProcessing = true
                             exportedFile = null
+                            exportedGalleryUri = null
                             statusMessage = "Sedang memotong video… jangan tutup aplikasi."
                             try {
                                 val result = withContext(Dispatchers.IO) {
                                     val safeStart = startOffsetSeconds.coerceAtMost((sourceDuration - 1).coerceAtLeast(0))
                                     val safeDuration = minOf(selectedDuration, sourceDuration - safeStart)
-                                    trimVideoSegment(context, input, safeStart, safeDuration)
+                                    val temporaryFile = trimVideoSegment(context, input, safeStart, safeDuration)
+                                    val galleryUri = publishVideoToGallery(context, temporaryFile)
+                                    if (galleryUri != null) temporaryFile.delete()
+                                    temporaryFile to galleryUri
                                 }
-                                exportedFile = result
-                                statusMessage = "Selesai! Klip MP4 tersimpan di folder Movies/AIClipperStudio. Titik potong mengikuti keyframe video sumber."
+                                exportedFile = result.first.takeIf { result.second == null }
+                                exportedGalleryUri = result.second
+                                statusMessage = if (result.second != null) {
+                                    "Selesai! Klip MP4 tersimpan di Galeri > Movies > AIClipperStudio. Titik potong mengikuti keyframe video sumber."
+                                } else {
+                                    "Selesai! Klip MP4 tersimpan di penyimpanan aplikasi dan siap dibagikan."
+                                }
                             } catch (error: Exception) {
                                 statusMessage = "Gagal memproses video: ${error.message ?: "format tidak didukung"}"
                             } finally {
@@ -194,11 +205,13 @@ private fun HomeScreen(modifier: Modifier = Modifier) {
                 }
                 Text(if (isProcessing) "Memproses video…" else "✂  Potong & Ekspor Klip", fontWeight = FontWeight.Bold)
             }
-            if (exportedFile != null) {
+            if (exportedFile != null || exportedGalleryUri != null) {
                 OutlinedButton(
                     onClick = {
                         runCatching {
-                            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", exportedFile!!)
+                            val uri = exportedGalleryUri ?: FileProvider.getUriForFile(
+                                context, "${context.packageName}.fileprovider", exportedFile!!
+                            )
                             val share = Intent(Intent.ACTION_SEND).apply {
                                 type = "video/mp4"
                                 putExtra(Intent.EXTRA_STREAM, uri)
