@@ -86,10 +86,11 @@ private fun HomeScreen(modifier: Modifier = Modifier) {
         selectedFile = uri
         exportedFile = null
         startOffsetSeconds = 0
-        sourceDurationSeconds = uri?.let { getVideoDurationSeconds(context, it) }
+        val detectedDuration = uri?.let { getVideoDurationSeconds(context, it) }
+        sourceDurationSeconds = detectedDuration
         statusMessage = when {
             uri == null -> "Belum ada video dipilih."
-            sourceDurationSeconds == null -> "Video dipilih, tetapi durasi tidak dapat dibaca. Coba file MP4 lain."
+            detectedDuration == null -> "Video dipilih, tetapi durasi tidak dapat dibaca. Coba file MP4 lain."
             else -> "Video siap. Atur titik mulai dan durasi klip."
         }
         if (uri != null) runCatching {
