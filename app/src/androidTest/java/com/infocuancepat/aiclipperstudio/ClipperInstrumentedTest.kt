@@ -25,6 +25,32 @@ class ClipperInstrumentedTest {
     }
 
     @Test
+    fun trimsSelectedTimeRangeAndProducesPlayableMp4() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val input = File(context.getExternalFilesDir("Movies"), "clipper-test.mp4")
+        assertTrue("Test video must be copied to emulator before test", input.exists())
+
+        val output = trimVideoSegment(context, Uri.fromFile(input), startSeconds = 1, durationSeconds = 2)
+        assertTrue("Output MP4 must exist", output.exists())
+        assertTrue("Output MP4 must not be empty", output.length() > 1_000L)
+
+        val extractor = MediaExtractor()
+        try {
+            extractor.setDataSource(output.absolutePath)
+            val durations = (0 until extractor.trackCount).mapNotNull { index ->
+                val format = extractor.getTrackFormat(index)
+                if (format.containsKey(android.media.MediaFormat.KEY_DURATION)) {
+                    format.getLong(android.media.MediaFormat.KEY_DURATION)
+                } else null
+            }
+            assertTrue("Output must contain a segment close to the selected 2 seconds", durations.any { it in 1_500_000L..2_500_000L })
+        } finally {
+            extractor.release()
+            output.delete()
+        }
+    }
+
+    @Test
     fun trimsSampleVideoAndProducesPlayableMp4() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val input = File(context.getExternalFilesDir("Movies"), "clipper-test.mp4")
