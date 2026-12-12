@@ -24,6 +24,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.FileProvider
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
 
 private val Ink = Color(0xFF111827)
 private val Muted = Color(0xFF667085)
@@ -55,9 +60,9 @@ fun ClipperStudioApp() {
         ) { padding ->
             when (selectedTab) {
                 0 -> HomeScreen(Modifier.padding(padding))
-                1 -> FeatureScreen("Story Recap", "Ubah video panjang menjadi rangkuman cerita dengan narasi AI.", "Tahap integrasi berikutnya", Modifier.padding(padding))
-                2 -> FeatureScreen("Studio Editor", "Siapkan kanvas vertikal, subtitle, judul, dan hasil akhir video.", "Editor lanjutan sedang disiapkan", Modifier.padding(padding))
-                else -> FeatureScreen("Akun Kreator", "Pengaturan AI, preferensi ekspor, dan koneksi akun.", "Belum ada akun yang terhubung", Modifier.padding(padding))
+                1 -> FeatureScreen("Story Recap", "Rangkuman cerita otomatis membutuhkan mesin AI dan belum diaktifkan.", "Belum tersedia pada versi ini", Modifier.padding(padding))
+                2 -> FeatureScreen("Studio Editor", "Versi ini menyediakan pemotongan video lokal. Editor vertikal, teks, dan efek akan menyusul.", "Pemotong video lokal tersedia di Beranda", Modifier.padding(padding))
+                else -> FeatureScreen("Akun Kreator", "Pengaturan AI dan koneksi akun akan ditambahkan setelah layanan backend tersedia.", "Belum ada akun yang terhubung", Modifier.padding(padding))
             }
         }
     }
@@ -66,12 +71,17 @@ fun ClipperStudioApp() {
 @Composable
 private fun HomeScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    var videoUrl by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
     var selectedDuration by remember { mutableIntStateOf(30) }
     var selectedFile by remember { mutableStateOf<Uri?>(null) }
-    var showInfo by remember { mutableStateOf(false) }
+    var exportedFile by remember { mutableStateOf<File?>(null) }
+    var isProcessing by remember { mutableStateOf(false) }
+    var statusMessage by remember { mutableStateOf("Pilih video dari HP untuk mulai memotong.") }
+
     val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         selectedFile = uri
+        exportedFile = null
+        statusMessage = if (uri != null) "Video dipilih. Tentukan durasi lalu tekan Potong & Ekspor." else "Belum ada video dipilih."
         if (uri != null) runCatching {
             context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
@@ -83,7 +93,7 @@ private fun HomeScreen(modifier: Modifier = Modifier) {
             Column(Modifier.weight(1f)) {
                 Text("AI CLIPPER STUDIO", color = Purple, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                 Text("Halo, Kreator! 👋", color = Ink, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
-                Text("Ubah video panjang jadi konten menarik.", color = Muted, fontSize = 13.sp)
+                Text("Potong video langsung dari HP.", color = Muted, fontSize = 13.sp)
             }
             Box(Modifier.size(42.dp).background(Color.White, RoundedCornerShape(15.dp)), contentAlignment = Alignment.Center) {
                 Text("✦", color = Purple, fontSize = 23.sp)
@@ -91,20 +101,21 @@ private fun HomeScreen(modifier: Modifier = Modifier) {
         }
         Box(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF21164F), Color(0xFF6948D9), Color(0xFF9A70F7))), RoundedCornerShape(24.dp)).padding(20.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Text("SATU VIDEO, BANYAK CERITA", color = Color(0xFFDCD3FF), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                Text("Temukan momen\nterbaik videomu.", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 30.sp)
-                Text("Siapkan klip vertikal untuk Shorts, Reels, dan TikTok.", color = Color.White.copy(alpha = .82f), fontSize = 12.sp)
+                Text("VIDEO WORKSPACE", color = Color(0xFFDCD3FF), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text("Buat klip\nlebih cepat.", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 30.sp)
+                Text("Pemotongan MP4 berjalan lokal di perangkat tanpa mengirim video ke server.", color = Color.White.copy(alpha = .88f), fontSize = 12.sp)
                 Surface(color = Color.White.copy(alpha = .16f), shape = RoundedCornerShape(50)) {
-                    Text("AI VIDEO WORKSPACE  →", Modifier.padding(horizontal = 13.dp, vertical = 8.dp), color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text("OFFLINE VIDEO CUTTER  →", Modifier.padding(horizontal = 13.dp, vertical = 8.dp), color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
         Column(Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(22.dp)).padding(17.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
             Text("Buat klip baru", fontSize = 19.sp, fontWeight = FontWeight.Bold)
-            Text("Masukkan link video atau pilih file dari HP.", color = Muted, fontSize = 12.sp)
-            OutlinedTextField(value = videoUrl, onValueChange = { videoUrl = it }, modifier = Modifier.fillMaxWidth(), placeholder = { Text("Tempel link YouTube atau video…", fontSize = 12.sp) }, singleLine = true, shape = RoundedCornerShape(14.dp))
-            OutlinedButton(onClick = { videoPicker.launch(arrayOf("video/*")) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) { Text("＋  Pilih video dari perangkat") }
-            if (selectedFile != null) Text("Video dipilih ✓", color = Color(0xFF16865B), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text("Pilih file video dari galeri atau penyimpanan HP.", color = Muted, fontSize = 12.sp)
+            OutlinedButton(onClick = { videoPicker.launch(arrayOf("video/*")) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+                Text(if (selectedFile == null) "＋  Pilih video dari perangkat" else "✓  Ganti video")
+            }
+            if (selectedFile != null) Text("Video siap diproses", color = Color(0xFF16865B), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             Text("Durasi klip", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(30, 45, 60, 90).forEach { seconds ->
@@ -114,24 +125,72 @@ private fun HomeScreen(modifier: Modifier = Modifier) {
                     }
                 }
             }
-            Button(onClick = { showInfo = true }, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(14.dp)) { Text("✦  Analisis video", fontWeight = FontWeight.Bold) }
-            Text("Tahap awal: antarmuka dan pemilihan video. Mesin analisis AI akan dihubungkan setelah fondasi aplikasi lolos build dan uji perangkat.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+            Button(
+                enabled = !isProcessing,
+                onClick = {
+                    val input = selectedFile
+                    if (input == null) {
+                        statusMessage = "Pilih video terlebih dahulu."
+                    } else {
+                        scope.launch {
+                            isProcessing = true
+                            exportedFile = null
+                            statusMessage = "Sedang memotong video… jangan tutup aplikasi."
+                            try {
+                                val result = withContext(Dispatchers.IO) {
+                                    trimVideoFromStart(context, input, selectedDuration)
+                                }
+                                exportedFile = result
+                                statusMessage = "Selesai! Klip tersimpan di folder Movies/AIClipperStudio dalam penyimpanan aplikasi."
+                            } catch (error: Exception) {
+                                statusMessage = "Gagal memproses video: ${error.message ?: "format tidak didukung"}"
+                            } finally {
+                                isProcessing = false
+                            }
+                        }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth().height(50.dp),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                if (isProcessing) {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+                    Spacer(Modifier.width(9.dp))
+                }
+                Text(if (isProcessing) "Memproses video…" else "✂  Potong & Ekspor Klip", fontWeight = FontWeight.Bold)
+            }
+            if (exportedFile != null) {
+                OutlinedButton(
+                    onClick = {
+                        runCatching {
+                            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", exportedFile!!)
+                            val share = Intent(Intent.ACTION_SEND).apply {
+                                type = "video/mp4"
+                                putExtra(Intent.EXTRA_STREAM, uri)
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }
+                            context.startActivity(Intent.createChooser(share, "Bagikan klip video"))
+                        }.onFailure { statusMessage = "Tidak bisa membuka menu berbagi: ${it.message}" }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp)
+                ) { Text("Bagikan hasil video") }
+            }
+            Surface(color = Color(0xFFF6F4FF), shape = RoundedCornerShape(12.dp)) {
+                Text(statusMessage, Modifier.fillMaxWidth().padding(12.dp), color = Ink, fontSize = 11.sp, lineHeight = 16.sp)
+            }
+            Text("Catatan: fungsi saat ini memotong bagian awal video sesuai durasi. Deteksi momen viral, subtitle otomatis, URL YouTube, dan Story Recap AI belum aktif.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
         }
         Text("Tools kreator", fontSize = 18.sp, fontWeight = FontWeight.Bold)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            ToolCard("✂", "AI Clipper", "Cari momen terbaik", Modifier.weight(1f))
-            ToolCard("▤", "Story Recap", "Rangkum cerita", Modifier.weight(1f))
+            ToolCard("✂", "Video Cutter", "Potong file lokal", Modifier.weight(1f))
+            ToolCard("▤", "Story Recap", "Belum tersedia", Modifier.weight(1f))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            ToolCard("CC", "Subtitle", "Teks otomatis", Modifier.weight(1f))
-            ToolCard("▣", "Thumbnail", "Visual konten", Modifier.weight(1f))
+            ToolCard("CC", "Subtitle", "Belum tersedia", Modifier.weight(1f))
+            ToolCard("▣", "Thumbnail", "Belum tersedia", Modifier.weight(1f))
         }
         Spacer(Modifier.height(8.dp))
-    }
-    if (showInfo) {
-        AlertDialog(onDismissRequest = { showInfo = false }, title = { Text("Fondasi aplikasi") },
-            text = { Text(if (videoUrl.isBlank() && selectedFile == null) "Masukkan link atau pilih video terlebih dahulu. Mesin pemrosesan AI belum diaktifkan pada build fondasi ini." else "Input video dipilih dan durasi disetel " + selectedDuration + " detik. Analisis belum dijalankan karena backend AI belum terhubung.") },
-            confirmButton = { TextButton(onClick = { showInfo = false }) { Text("Mengerti") } })
     }
 }
 
