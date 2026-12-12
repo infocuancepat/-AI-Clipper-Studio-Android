@@ -21,7 +21,7 @@ class ClipperInstrumentedTest {
     @Test
     fun homeScreenDisplaysWorkingClipControls() {
         composeRule.onNodeWithText("AI CLIPPER STUDIO", substring = true).assertIsDisplayed()
-        composeRule.onNodeWithText("Pilih video", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("＋  Pilih video dari perangkat").assertIsDisplayed()
         composeRule.onNodeWithText("Potong & Ekspor Klip", substring = true).assertIsDisplayed()
     }
 
