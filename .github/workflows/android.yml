@@ -8,6 +8,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-24.04
+    timeout-minutes: 35
     env:
       ANDROID_HOME: /usr/local/lib/android/sdk
       ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
@@ -29,6 +30,23 @@ jobs:
           gradle-version: '8.9'
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
+      - name: Create sample MP4 for device test
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          mkdir -p test-assets
+          ffmpeg -hide_banner -loglevel error -f lavfi -i testsrc=size=320x240:rate=24 -f lavfi -i sine=frequency=1000:sample_rate=44100 -t 4 -c:v mpeg4 -q:v 5 -c:a aac -pix_fmt yuv420p -y test-assets/clipper-test.mp4
+      - name: Run UI and video export tests on Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: |
+            adb shell mkdir -p /sdcard/Android/data/com.infocuancepat.aiclipperstudio/files/Movies
+            adb push test-assets/clipper-test.mp4 /sdcard/Android/data/com.infocuancepat.aiclipperstudio/files/Movies/clipper-test.mp4
+            gradle --no-daemon connectedDebugAndroidTest
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
