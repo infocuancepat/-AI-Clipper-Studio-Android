@@ -36,12 +36,22 @@ jobs:
           sudo apt-get install -y ffmpeg
           mkdir -p test-assets
           ffmpeg -hide_banner -loglevel error -f lavfi -i testsrc=size=320x240:rate=24 -f lavfi -i sine=frequency=1000:sample_rate=44100 -t 4 -c:v mpeg4 -q:v 5 -c:a aac -pix_fmt yuv420p -y test-assets/clipper-test.mp4
+      - name: Enable KVM for Android emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
       - name: Run UI and video export tests on Android emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
           arch: x86_64
           profile: pixel_2
+          target: google_apis
+          emulator-boot-timeout: 600
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          disable-linux-hw-accel: false
           disable-animations: true
           script: |
             adb shell mkdir -p /sdcard/Android/data/com.infocuancepat.aiclipperstudio/files/Movies
