@@ -1,0 +1,52 @@
+package com.infocuancepat.aiclipperstudio
+
+import android.media.MediaExtractor
+import android.net.Uri
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+
+@RunWith(AndroidJUnit4::class)
+class ClipperInstrumentedTest {
+    @get:Rule
+    val composeRule = createAndroidComposeRule<MainActivity>()
+
+    @Test
+    fun homeScreenDisplaysWorkingClipControls() {
+        composeRule.onNodeWithText("Halo, Kreator! 👋").assertIsDisplayed()
+        composeRule.onNodeWithText("Potong & Ekspor Klip").assertIsDisplayed()
+    }
+
+    @Test
+    fun trimsSampleVideoAndProducesPlayableMp4() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val input = File(context.getExternalFilesDir("Movies"), "clipper-test.mp4")
+        assertTrue("Test video must be copied to emulator before test", input.exists())
+
+        val output = trimVideoFromStart(context, Uri.fromFile(input), 2)
+        assertTrue("Output MP4 must exist", output.exists())
+        assertTrue("Output MP4 must not be empty", output.length() > 1_000L)
+
+        val extractor = MediaExtractor()
+        try {
+            extractor.setDataSource(output.absolutePath)
+            val durations = (0 until extractor.trackCount).mapNotNull { index ->
+                val format = extractor.getTrackFormat(index)
+                if (format.containsKey(android.media.MediaFormat.KEY_DURATION)) {
+                    format.getLong(android.media.MediaFormat.KEY_DURATION)
+                } else null
+            }
+            assertTrue("Output must contain a short video/audio track", durations.any { it in 500_000L..2_500_000L })
+        } finally {
+            extractor.release()
+            output.delete()
+        }
+    }
+}
