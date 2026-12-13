@@ -27,7 +27,7 @@ class ClipperInstrumentedTest {
     @Test
     fun trimsSampleVideoAndProducesPlayableMp4() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val input = File(context.getExternalFilesDir("Movies"), "clipper-test.mp4")
+        val input = File(context.filesDir, "clipper-test.mp4")
         assertTrue("Test video must be copied to emulator before test", input.exists())
 
         val output = trimVideoFromStart(context, Uri.fromFile(input), 2)
