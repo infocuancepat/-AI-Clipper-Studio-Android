@@ -55,8 +55,9 @@ jobs:
           disable-linux-hw-accel: true
           disable-animations: true
           script: |
-            adb shell mkdir -p /sdcard/Android/data/com.infocuancepat.aiclipperstudio/files/Movies
-            adb push test-assets/clipper-test.mp4 /sdcard/Android/data/com.infocuancepat.aiclipperstudio/files/Movies/clipper-test.mp4
+            adb push test-assets/clipper-test.mp4 /data/local/tmp/clipper-test.mp4
+            adb shell run-as com.infocuancepat.aiclipperstudio cp /data/local/tmp/clipper-test.mp4 files/clipper-test.mp4
+            adb shell run-as com.infocuancepat.aiclipperstudio ls -l files/clipper-test.mp4
             gradle --no-daemon connectedDebugAndroidTest
       - name: Upload APK
         uses: actions/upload-artifact@v4
