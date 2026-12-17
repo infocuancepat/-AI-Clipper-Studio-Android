@@ -56,6 +56,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           script: |
+            adb install -r app/build/outputs/apk/debug/app-debug.apk
             adb shell mkdir -p /sdcard/Android/data/com.infocuancepat.aiclipperstudio/files/Movies
             adb push test-assets/clipper-test.mp4 /sdcard/Android/data/com.infocuancepat.aiclipperstudio/files/Movies/clipper-test.mp4
             gradle --no-daemon connectedDebugAndroidTest
