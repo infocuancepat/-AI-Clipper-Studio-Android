@@ -50,9 +50,9 @@ fun ClipperStudioApp() {
             containerColor = Canvas,
             bottomBar = {
                 NavigationBar(containerColor = Color.White) {
-                    listOf("Beranda", "Story", "Editor", "Akun").forEachIndexed { index, label ->
+                    listOf("Buat Klip", "Panduan", "Info").forEachIndexed { index, label ->
                         NavigationBarItem(selected = selectedTab == index, onClick = { selectedTab = index },
-                            icon = { Text(listOf("✦", "▤", "✂", "◉")[index], fontSize = 18.sp) },
+                            icon = { Text(listOf("✂", "☷", "✦")[index], fontSize = 18.sp) },
                             label = { Text(label, fontSize = 11.sp) })
                     }
                 }
@@ -60,9 +60,8 @@ fun ClipperStudioApp() {
         ) { padding ->
             when (selectedTab) {
                 0 -> HomeScreen(Modifier.padding(padding))
-                1 -> FeatureScreen("Story Recap", "Rangkuman cerita otomatis membutuhkan mesin AI dan belum diaktifkan.", "Belum tersedia pada versi ini", Modifier.padding(padding))
-                2 -> FeatureScreen("Studio Editor", "Versi ini menyediakan pemotongan video lokal. Editor vertikal, teks, dan efek akan menyusul.", "Pemotong video lokal tersedia di Beranda", Modifier.padding(padding))
-                else -> FeatureScreen("Akun Kreator", "Pengaturan AI dan koneksi akun akan ditambahkan setelah layanan backend tersedia.", "Belum ada akun yang terhubung", Modifier.padding(padding))
+                1 -> FeatureScreen("Panduan singkat", "1. Pilih video dari HP. 2. Tentukan durasi 30, 45, 60, atau 90 detik. 3. Atur titik mulai lalu ekspor.", "Video asli tetap utuh. Hasil klip disimpan sebagai file MP4 baru.", Modifier.padding(padding))
+                else -> FeatureScreen("Tentang aplikasi", "AI Clipper Studio dibuat untuk memotong video dengan alur sederhana dan proses lokal yang ringan.", "AI pencari momen, subtitle otomatis, dan impor URL masih dalam pengembangan.", Modifier.padding(padding))
             }
         }
     }
@@ -73,15 +72,28 @@ private fun HomeScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var selectedDuration by remember { mutableIntStateOf(30) }
+    var startOffsetSeconds by remember { mutableIntStateOf(0) }
+    var sourceDurationSeconds by remember { mutableStateOf<Int?>(null) }
     var selectedFile by remember { mutableStateOf<Uri?>(null) }
     var exportedFile by remember { mutableStateOf<File?>(null) }
+    var exportedGalleryUri by remember { mutableStateOf<Uri?>(null) }
     var isProcessing by remember { mutableStateOf(false) }
     var statusMessage by remember { mutableStateOf("Pilih video dari HP untuk mulai memotong.") }
+
+    val maxStartOffset = ((sourceDurationSeconds ?: 0) - selectedDuration).coerceAtLeast(0)
 
     val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         selectedFile = uri
         exportedFile = null
-        statusMessage = if (uri != null) "Video dipilih. Tentukan durasi lalu tekan Potong & Ekspor." else "Belum ada video dipilih."
+        exportedGalleryUri = null
+        startOffsetSeconds = 0
+        val detectedDuration = uri?.let { getVideoDurationSeconds(context, it) }
+        sourceDurationSeconds = detectedDuration
+        statusMessage = when {
+            uri == null -> "Belum ada video dipilih."
+            detectedDuration == null -> "Video dipilih, tetapi durasi tidak dapat dibaca. Coba file MP4 lain."
+            else -> "Video siap. Atur titik mulai dan durasi klip."
+        }
         if (uri != null) runCatching {
             context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
@@ -110,13 +122,18 @@ private fun HomeScreen(modifier: Modifier = Modifier) {
             }
         }
         Column(Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(22.dp)).padding(17.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
-            Text("Buat klip baru", fontSize = 19.sp, fontWeight = FontWeight.Bold)
-            Text("Pilih file video dari galeri atau penyimpanan HP.", color = Muted, fontSize = 12.sp)
+            StepHeading("1", "Pilih video", "Ambil file dari Galeri atau penyimpanan HP.")
             OutlinedButton(onClick = { videoPicker.launch(arrayOf("video/*")) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
                 Text(if (selectedFile == null) "＋  Pilih video dari perangkat" else "✓  Ganti video")
             }
-            if (selectedFile != null) Text("Video siap diproses", color = Color(0xFF16865B), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-            Text("Durasi klip", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+            if (selectedFile != null) {
+                Text("Video siap diproses", color = Color(0xFF16865B), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                sourceDurationSeconds?.let { duration ->
+                    Text("Durasi sumber: ${formatTime(duration)}", color = Muted, fontSize = 12.sp)
+                }
+            }
+            Divider(color = Color(0xFFF0EFF5))
+            StepHeading("2", "Atur durasi klip", "Pilih panjang video yang ingin dibuat.")
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(30, 45, 60, 90).forEach { seconds ->
                     val active = selectedDuration == seconds
@@ -125,23 +142,53 @@ private fun HomeScreen(modifier: Modifier = Modifier) {
                     }
                 }
             }
+            if (sourceDurationSeconds != null) {
+                Divider(color = Color(0xFFF0EFF5))
+                StepHeading("3", "Pilih titik mulai", "Geser untuk menentukan bagian video.")
+                Text("Mulai dari ${formatTime(startOffsetSeconds)}", color = Purple, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                if (maxStartOffset > 0) {
+                    Slider(
+                        value = startOffsetSeconds.coerceAtMost(maxStartOffset).toFloat(),
+                        onValueChange = { startOffsetSeconds = it.toInt().coerceIn(0, maxStartOffset) },
+                        valueRange = 0f..maxStartOffset.toFloat()
+                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("00:00", color = Muted, fontSize = 10.sp)
+                        Text(formatTime(maxStartOffset), color = Muted, fontSize = 10.sp)
+                    }
+                } else {
+                    Text("Video lebih pendek dari durasi pilihan; klip akan dibuat sampai akhir video.", color = Muted, fontSize = 11.sp)
+                }
+            }
             Button(
-                enabled = !isProcessing,
+                enabled = !isProcessing && selectedFile != null && sourceDurationSeconds != null,
                 onClick = {
                     val input = selectedFile
-                    if (input == null) {
-                        statusMessage = "Pilih video terlebih dahulu."
+                    val sourceDuration = sourceDurationSeconds
+                    if (input == null || sourceDuration == null) {
+                        statusMessage = "Pilih video yang durasinya dapat dibaca terlebih dahulu."
                     } else {
                         scope.launch {
                             isProcessing = true
                             exportedFile = null
+                            exportedGalleryUri = null
                             statusMessage = "Sedang memotong video… jangan tutup aplikasi."
                             try {
                                 val result = withContext(Dispatchers.IO) {
-                                    trimVideoFromStart(context, input, selectedDuration)
+                                    val safeStart = startOffsetSeconds.coerceAtMost((sourceDuration - 1).coerceAtLeast(0))
+                                    val safeDuration = minOf(selectedDuration, sourceDuration - safeStart)
+                                    val temporaryFile = trimVideoSegment(context, input, safeStart, safeDuration)
+                                    val galleryUri = publishVideoToGallery(context, temporaryFile)
+                                    if (galleryUri != null) temporaryFile.delete()
+                                    temporaryFile to galleryUri
                                 }
-                                exportedFile = result
-                                statusMessage = "Selesai! Klip tersimpan di folder Movies/AIClipperStudio dalam penyimpanan aplikasi."
+                                exportedFile = result.first.takeIf { result.second == null }
+                                exportedGalleryUri = result.second
+                                statusMessage = if (result.second != null) {
+                                    "Selesai! Klip MP4 tersimpan di Galeri > Movies > AIClipperStudio. Titik potong mengikuti keyframe video sumber."
+                                } else {
+                                    "Selesai! Klip MP4 tersimpan di penyimpanan aplikasi dan siap dibagikan."
+                                }
                             } catch (error: Exception) {
                                 statusMessage = "Gagal memproses video: ${error.message ?: "format tidak didukung"}"
                             } finally {
@@ -159,11 +206,13 @@ private fun HomeScreen(modifier: Modifier = Modifier) {
                 }
                 Text(if (isProcessing) "Memproses video…" else "✂  Potong & Ekspor Klip", fontWeight = FontWeight.Bold)
             }
-            if (exportedFile != null) {
+            if (exportedFile != null || exportedGalleryUri != null) {
                 OutlinedButton(
                     onClick = {
                         runCatching {
-                            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", exportedFile!!)
+                            val uri = exportedGalleryUri ?: FileProvider.getUriForFile(
+                                context, "${context.packageName}.fileprovider", exportedFile!!
+                            )
                             val share = Intent(Intent.ACTION_SEND).apply {
                                 type = "video/mp4"
                                 putExtra(Intent.EXTRA_STREAM, uri)
@@ -179,19 +228,33 @@ private fun HomeScreen(modifier: Modifier = Modifier) {
             Surface(color = Color(0xFFF6F4FF), shape = RoundedCornerShape(12.dp)) {
                 Text(statusMessage, Modifier.fillMaxWidth().padding(12.dp), color = Ink, fontSize = 11.sp, lineHeight = 16.sp)
             }
-            Text("Catatan: fungsi saat ini memotong bagian awal video sesuai durasi. Deteksi momen viral, subtitle otomatis, URL YouTube, dan Story Recap AI belum aktif.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+            Text("Catatan: ini pemotong lokal berbasis keyframe, bukan AI highlight detector. Analisis viral, subtitle otomatis, URL YouTube, dan Story Recap AI belum aktif.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
         }
-        Text("Tools kreator", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            ToolCard("✂", "Video Cutter", "Potong file lokal", Modifier.weight(1f))
-            ToolCard("▤", "Story Recap", "Belum tersedia", Modifier.weight(1f))
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            ToolCard("CC", "Subtitle", "Belum tersedia", Modifier.weight(1f))
-            ToolCard("▣", "Thumbnail", "Belum tersedia", Modifier.weight(1f))
+        Surface(color = Color.White, shape = RoundedCornerShape(16.dp)) {
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text("Berikutnya dalam pengembangan", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("AI pencari momen, subtitle otomatis, dan analisis video dari URL. Fitur akan ditampilkan setelah benar-benar siap digunakan.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+            }
         }
         Spacer(Modifier.height(8.dp))
     }
+}
+
+@Composable
+private fun StepHeading(number: String, title: String, subtitle: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+        Box(Modifier.size(27.dp).background(Color(0xFFF0EDFF), RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
+            Text(number, color = Purple, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Text(title, color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text(subtitle, color = Muted, fontSize = 10.sp)
+        }
+    }
+}
+private fun formatTime(seconds: Int): String {
+    val safe = seconds.coerceAtLeast(0)
+    return "%02d:%02d".format(safe / 60, safe % 60)
 }
 
 @Composable

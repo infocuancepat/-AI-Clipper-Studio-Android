@@ -2,6 +2,8 @@ name: Android APK
 on:
   push:
     branches: [ main ]
+  pull_request:
+    branches: [ main ]
   workflow_dispatch:
 permissions:
   contents: read
@@ -52,7 +54,6 @@ jobs:
           target: google_apis
           emulator-boot-timeout: 600
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
-          disable-linux-hw-accel: true
           disable-animations: true
           script: |
             adb push test-assets/clipper-test.mp4 /data/local/tmp/clipper-test.mp4
