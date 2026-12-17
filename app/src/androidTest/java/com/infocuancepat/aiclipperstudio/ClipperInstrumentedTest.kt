@@ -5,7 +5,6 @@ import android.net.Uri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import org.junit.Assert.assertTrue
@@ -22,8 +21,8 @@ class ClipperInstrumentedTest {
     @Test
     fun homeScreenDisplaysWorkingClipControls() {
         composeRule.onNodeWithText("AI CLIPPER STUDIO", substring = true).assertIsDisplayed()
-        composeRule.onNodeWithText("＋  Pilih video dari perangkat").assertExists()
-        composeRule.onNodeWithText("Potong & Ekspor Klip", substring = true).assertExists()
+        composeRule.onNodeWithText("＋  Pilih video dari perangkat").assertIsDisplayed()
+        composeRule.onNodeWithText("Potong & Ekspor Klip", substring = true).assertIsDisplayed()
     }
 
     @Test
